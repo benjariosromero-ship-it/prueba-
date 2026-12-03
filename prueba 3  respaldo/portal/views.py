@@ -7,6 +7,7 @@ from django.http import HttpRequest, HttpResponse
 from django.contrib.auth.models import User
 from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_GET, require_http_methods
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.http import urlsafe_base64_decode
 from django.utils.encoding import force_str
@@ -25,6 +26,7 @@ def registrar_log_seguro(usuario_id: str, accion: str) -> None:
         accion_sanada = accion_sanada[:MAX_LONGITUD_MENSAJE_LOG] + "... [TRUNCATED]"
     logger.info("AUDIT | User: %s | Action: %s", usuario_id, accion_sanada)
 
+@require_http_methods(["GET", "POST"])
 def registro_cliente(request: HttpRequest) -> HttpResponse:
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
@@ -44,6 +46,7 @@ def registro_cliente(request: HttpRequest) -> HttpResponse:
         return redirect('dashboard')
     return render(request, 'portal/registro.html')
 
+@require_http_methods(["GET", "POST"])
 def login_cliente(request: HttpRequest) -> HttpResponse:
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
@@ -61,12 +64,14 @@ def login_cliente(request: HttpRequest) -> HttpResponse:
     return render(request, 'portal/login.html')
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def logout_cliente(request: HttpRequest) -> HttpResponse:
     registrar_log_seguro(str(request.user.id), "Cierre de sesión")
     logout(request)
     return redirect('login')
 
 @login_required
+@require_GET
 def dashboard(request: HttpRequest) -> HttpResponse:
     """Control A.8.2: Filtra únicamente las reservas del usuario autenticado."""
     cabañas = Cabaña.objects.all()
@@ -74,6 +79,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     return render(request, 'portal/dashboard.html', {'cabañas': cabañas, 'reservas': reservas})
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def crear_reserva(request: HttpRequest) -> HttpResponse:
     """Control A.8.28: Consulta 100% parametrizada mediante ORM de Django."""
     if request.method == 'POST':
@@ -105,6 +111,7 @@ def crear_reserva(request: HttpRequest) -> HttpResponse:
     return render(request, 'portal/crear_reserva.html', {'cabañas': Cabaña.objects.all()})
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def pago_reserva(request: HttpRequest, reserva_id: int) -> HttpResponse:
     """Control A.8.2 / A.8.11: Verifica propiedad y enmascara tarjeta."""
     reserva = get_object_or_404(Reserva, id=reserva_id, usuario=request.user)
@@ -136,6 +143,7 @@ def pago_reserva(request: HttpRequest, reserva_id: int) -> HttpResponse:
             })
     return render(request, 'portal/pago.html', {'reserva': reserva})
 
+@require_http_methods(["GET", "POST"])
 def recuperar_password(request: HttpRequest) -> HttpResponse:
     """Control A.8.28: Validación criptográfica de token sin pickle."""
     if request.method == 'POST':
@@ -149,7 +157,4 @@ def recuperar_password(request: HttpRequest) -> HttpResponse:
                 return HttpResponse("Token válido. Proceda a restablecer su contraseña.")
         except (TypeError, ValueError, OverflowError, User.DoesNotExist):
             pass
-        return render(request, 'portal/recuperar.html', {
-            'error': 'El token de recuperación es inválido o ha expirado.'
-        })
-    return render(request, 'portal/recuperar.html')
+        return render(request, '
