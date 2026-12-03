@@ -1,1 +1,5 @@
-
+Django==4.2.16
+mysqlclient==2.2.4
+cryptography==43.0.1
+requests==2.32.3
+pillow==10.4.0
