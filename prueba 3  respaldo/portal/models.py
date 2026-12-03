@@ -1,29 +1,16 @@
-from django.db import models
-from django.contrib.auth.models import User
-
-class Cabaña(models.Model):
-    nombre = models.CharField(max_length=100)
-    zona = models.CharField(max_length=50) # 'Costera' o 'Sur'
-    precio_noche = models.DecimalField(max_digits=10, decimal_places=2)
-    capacidad = models.IntegerField()
-
-    def __str__(self):
-        return self.nombre
-
-class Reserva(models.Model):
-    usuario = models.ForeignKey(User, on_delete=models.CASCADE)
-    cabaña = models.ForeignKey(Cabaña, on_delete=models.CASCADE)
-    fecha_checkin = models.DateField()
-    fecha_checkout = models.DateField()
-    total_pago = models.DecimalField(max_digits=10, decimal_places=2)
-    pagado = models.BooleanField(default=False)
-    
-    comentario_cliente = models.TextField(blank=True, null=True)
+CARACTERES_VISIBLES_TARJETA_FINAL: int = 4  # Límite Control A.8.11
 
 class PagoReserva(models.Model):
+    """Almacena comprobante enmascarado cumpliendo ISO 27001 A.8.11 y PCI-DSS."""
     reserva = models.ForeignKey(Reserva, on_delete=models.CASCADE)
     monto = models.DecimalField(max_digits=10, decimal_places=2)
-    numero_tarjeta = models.CharField(max_length=16)
-    codigo_cvv = models.CharField(max_length=4)
-    fecha_expiracion = models.CharField(max_length=7)
+    tarjeta_enmascarada = models.CharField(max_length=19)  # Formato: ****-****-****-1234
+    token_pasarela = models.CharField(max_length=64)       # Token de referencia externo
     fecha_transaccion = models.DateTimeField(auto_now_add=True)
+
+    @staticmethod
+    def enmascarar_tarjeta(numero_tarjeta: str) -> str:
+        """Oculta dígitos sensibles conservando solo los últimos 4 caracteres."""
+        limpio = numero_tarjeta.replace(" ", "").replace("-", "")
+        ultimos = limpio[-CARACTERES_VISIBLES_TARJETA_FINAL:]
+        return f"****-****-****-{ultimos}" 
